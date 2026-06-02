@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>GLACIER — Frozen Portfolio</title>
+<style>
+  :root{
+    --ice:#bfe9ff; --deep:#06121f; --frost:#e8f6ff; --accent:#7fd4ff;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{background:var(--deep);color:var(--frost);overflow-x:hidden}
+  body{font-family:"Times New Roman",Georgia,serif;}
+  /* fixed full-screen render layer */
+  #gl{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;display:block}
+  /* scroll spacer creates the scroll length; scenes are driven by scroll progress */
+  #scroll{position:relative;z-index:1;height:640vh;pointer-events:none}
+  /* DOM text overlay — intentionally NOT rendered in WebGL (see note) */
+  .stage{position:fixed;inset:0;z-index:2;pointer-events:none}
+  .scene{
+    position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
+    padding:0 8vw;opacity:0;will-change:opacity,transform;
+    mix-blend-mode:screen;
+  }
+  .scene .idx{
+    font-family:"Courier New",monospace;letter-spacing:.5em;font-size:13px;
+    color:var(--accent);text-transform:uppercase;opacity:.85;margin-bottom:18px
+  }
+  .scene h1{
+    font-size:clamp(40px,9vw,120px);line-height:.95;font-weight:400;
+    letter-spacing:-.02em;text-shadow:0 0 40px rgba(127,212,255,.35)
+  }
+  .scene p{
+    margin-top:22px;max-width:560px;font-size:clamp(15px,2.2vw,19px);
+    line-height:1.6;color:#cfe9fb;opacity:.9;font-family:Georgia,serif
+  }
+  .scene.right{text-align:right}
+  .scene.right p{margin-left:auto}
+  /* HUD */
+  .hud{position:fixed;z-index:5;font-family:"Courier New",monospace;font-size:11px;
+    letter-spacing:.35em;color:#9fd6f5;text-transform:uppercase}
+  .hud.tl{top:22px;left:24px}
+  .hud.tr{top:22px;right:24px;text-align:right;opacity:.7}
+  .progress{position:fixed;left:24px;bottom:26px;z-index:5;width:160px;height:1px;background:rgba(159,214,245,.2)}
+  .progress i{display:block;height:100%;width:0;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+  /* audio toggle */
+  #snd{position:fixed;right:24px;bottom:22px;z-index:6;pointer-events:auto;cursor:pointer;
+    background:rgba(127,212,255,.08);border:1px solid rgba(127,212,255,.35);color:#bfe9ff;
+    font-family:"Courier New",monospace;font-size:11px;letter-spacing:.25em;padding:9px 14px;
+    border-radius:2px;backdrop-filter:blur(6px);text-transform:uppercase}
+  #snd:hover{background:rgba(127,212,255,.18)}
+  /* loader */
+  #load{position:fixed;inset:0;z-index:20;background:var(--deep);display:flex;
+    align-items:center;justify-content:center;flex-direction:column;transition:opacity 1.2s ease;
+    font-family:"Courier New",monospace}
+  #load .t{letter-spacing:.5em;font-size:12px;color:var(--accent);text-transform:uppercase}
+  #load .bar{margin-top:18px;width:180px;height:1px;background:rgba(127,212,255,.2)}
+  #load .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+  .scrollhint{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:5;
+    font-family:"Courier New",monospace;font-size:10px;letter-spacing:.4em;color:#9fd6f5;
+    text-transform:uppercase;opacity:.6;animation:blink 2.4s infinite}
+  @keyframes blink{0%,100%{opacity:.2}50%{opacity:.7}}
+</style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <div id="scroll"></div>
+
+  <div class="stage" id="stage">
+    <section class="scene" data-t="0.04">
+      <div class="idx">00 / Cryosphere Studio</div>
+      <h1>GLACIER</h1>
+      <p>A portfolio sealed in ice. Every scroll thaws a new scene. Built entirely in WebGL — except the words you are reading, and there is a reason for that.</p>
+    </section>
+    <section class="scene right" data-t="0.24">
+      <div class="idx">01 / Project</div>
+      <h1>AURORA<br>ENGINE</h1>
+      <p>Real-time particle aurora driving a generative branding system. Each visitor sees a different sky.</p>
+    </section>
+    <section class="scene" data-t="0.44">
+      <div class="idx">02 / Project</div>
+      <h1>PERMA<br>FROST</h1>
+      <p>An archive that freezes content on capture and lets users excavate it layer by layer.</p>
+    </section>
+    <section class="scene right" data-t="0.64">
+      <div class="idx">03 / Project</div>
+      <h1>WHITE<br>NOISE</h1>
+      <p>Spatial-audio storefront where sound is the navigation and silence is the checkout.</p>
+    </section>
+    <section class="scene" data-t="0.82">
+      <div class="idx">04 / Project</div>
+      <h1>SUB<br>ZERO</h1>
+      <p>Sub-second 3D product configurator rendered at 0°K-cold framerates on a phone.</p>
+    </section>
+    <section class="scene" data-t="0.97" style="text-align:center">
+      <div class="idx" style="margin-bottom:14px">Footer</div>
+      <h1 style="font-size:clamp(30px,6vw,72px)">THAW IT YOURSELF</h1>
+      <p style="margin:22px auto 0">Hover the cold dust below — it remembers a shape. Recipe seen on TikTok, executed (and questioned) by Claude.</p>
+    </section>
+  </div>
+
+  <div class="hud tl">GLACIER — 0x000</div>
+  <div class="hud tr">WEBGL · CHROMATIC DRIFT</div>
+  <div class="progress"><i id="pbar"></i></div>
+  <div class="scrollhint">scroll to thaw ↓</div>
+  <button id="snd">♪ ambient: off</button>
+
+  <div id="load"><div class="t">initializing cryo-engine</div><div class="bar"><i id="lbar"></i></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  const lbar = document.getElementById('lbar');
+  lbar.style.width='30%';
+
+  const canvas = document.getElementById('gl');
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+  renderer.setClearColor(0x06121f, 1);
+  const DPR = Math.min(window.devicePixelRatio||1, 1.6);
+  renderer.setPixelRatio(DPR);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x081826, 0.022);
+
+  const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 400);
+
+  // ---- lighting ----
+  scene.add(new THREE.AmbientLight(0x4a6e8a, 0.7));
+  const key = new THREE.DirectionalLight(0xcfeaff, 1.2);
+  key.position.set(-20, 40, 20); scene.add(key);
+  const rim = new THREE.DirectionalLight(0x2266aa, 0.8);
+  rim.position.set(30, 10, -30); scene.add(rim);
+
+  // ---- frozen ground ----
+  const groundGeo = new THREE.PlaneGeometry(600, 600, 80, 80);
+  const gp = groundGeo.attributes.position;
+  for(let i=0;i<gp.count;i++){
+    const x=gp.getX(i), y=gp.getY(i);
+    gp.setZ(i, Math.sin(x*0.05)*1.2 + Math.cos(y*0.04)*1.6 + (Math.random()-0.5)*0.8);
+  }
+  groundGeo.computeVertexNormals();
+  const ground = new THREE.Mesh(groundGeo, new THREE.MeshPhongMaterial({
+    color:0x16384f, shininess:60, specular:0x3a86b5, flatShading:true
+  }));
+  ground.rotation.x = -Math.PI/2; ground.position.y = -8; scene.add(ground);
+
+  // ---- distant mountain silhouettes ----
+  for(let i=0;i<14;i++){
+    const h = 30+Math.random()*60;
+    const m = new THREE.Mesh(new THREE.ConeGeometry(18+Math.random()*22, h, 4),
+      new THREE.MeshPhongMaterial({color:0x0c2233, flatShading:true}));
+    const a = Math.random()*Math.PI*2, r = 120+Math.random()*120;
+    m.position.set(Math.cos(a)*r, h/2-10, -60 - i*14 - Math.random()*30);
+    m.rotation.y = Math.random()*Math.PI; scene.add(m);
+  }
+
+  lbar.style.width='55%';
+
+  // ---- ice blocks (one per project scene) ----
+  // path the camera glides along; each block sits at a look target.
+  const blockSpots = [
+    new THREE.Vector3(  0, 0,  -8),
+    new THREE.Vector3( 14, 1, -34),
+    new THREE.Vector3(-15, 0, -60),
+    new THREE.Vector3( 16, 2, -86),
+    new THREE.Vector3(-10, 0,-112),
+    new THREE.Vector3(  0, 0,-138)
+  ];
+  const blocks = [];
+  function makeCrystal(radius, detail, jitter){
+    const g = new THREE.IcosahedronGeometry(radius, detail);
+    const p = g.attributes.position;
+    for(let i=0;i<p.count;i++){
+      p.setXYZ(i, p.getX(i)+(Math.random()-0.5)*jitter,
+                  p.getY(i)+(Math.random()-0.5)*jitter,
+                  p.getZ(i)+(Math.random()-0.5)*jitter);
+    }
+    g.computeVertexNormals();
+    return g;
+  }
+  blockSpots.forEach((spot, i)=>{
+    const grp = new THREE.Group();
+    const s = 3.2 + Math.random()*1.6;
+    const geo = makeCrystal(s, 1, 0.9);
+    const mat = new THREE.MeshPhongMaterial({
+      color:0x9fd9ff, transparent:true, opacity:0.34, shininess:120,
+      specular:0xffffff, flatShading:true, side:THREE.DoubleSide,
+      blending:THREE.AdditiveBlending, depthWrite:false
+    });
+    const ice = new THREE.Mesh(geo, mat); grp.add(ice);
+    // faceted edges
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo),
+      new THREE.LineBasicMaterial({color:0xdff4ff, transparent:true, opacity:0.55}));
+    grp.add(edges);
+    // glowing core
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(s*0.35,0),
+      new THREE.MeshBasicMaterial({color:0x7fd4ff}));
+    grp.add(core);
+    // grown shards around it
+    const shards = 4+Math.floor(Math.random()*4);
+    for(let k=0;k<shards;k++){
+      const sg = new THREE.Mesh(makeCrystal(0.6+Math.random()*1.1, 0, 0.4),
+        new THREE.MeshPhongMaterial({color:0xbfe9ff, transparent:true, opacity:0.45,
+          flatShading:true, shininess:90}));
+      const a=Math.random()*Math.PI*2;
+      sg.position.set(Math.cos(a)*s*1.1, (Math.random()-0.3)*s, Math.sin(a)*s*1.1);
+      grp.add(sg);
+    }
+    grp.position.copy(spot);
+    grp.userData.spin = (Math.random()-0.5)*0.25;
+    grp.userData.core = core;
+    scene.add(grp); blocks.push(grp);
+  });
+
+  lbar.style.width='72%';
+
+  // ---- drifting cold dust (snow) ----
+  const SNOW = 1600;
+  const snowGeo = new THREE.BufferGeometry();
+  const sp = new Float32Array(SNOW*3);
+  for(let i=0;i<SNOW;i++){
+    sp[i*3]   = (Math.random()-0.5)*120;
+    sp[i*3+1] = Math.random()*60-10;
+    sp[i*3+2] = -Math.random()*150;
+  }
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(sp,3));
+  const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({
+    color:0xdff4ff, size:0.18, transparent:true, opacity:0.7,
+    depthWrite:false, blending:THREE.AdditiveBlending}));
+  scene.add(snow);
+
+  // ---- footer particle cluster that morphs into a shape on hover ----
+  const FP = 1400;
+  const fGeo = new THREE.BufferGeometry();
+  const home = new Float32Array(FP*3);   // scattered "dust"
+  const shape = new Float32Array(FP*3);  // target: a 6-arm burst (Anthropic-ish)
+  const cur = new Float32Array(FP*3);
+  const center = new THREE.Vector3(0, 0.5, -138);
+  for(let i=0;i<FP;i++){
+    home[i*3]   = center.x + (Math.random()-0.5)*26;
+    home[i*3+1] = center.y + (Math.random()-0.5)*16;
+    home[i*3+2] = center.z + (Math.random()-0.5)*26;
+    // burst shape: pick an arm, place along it
+    const arm = Math.floor(Math.random()*6);
+    const ang = arm*(Math.PI/3) + (Math.random()-0.5)*0.18;
+    const len = Math.pow(Math.random(),0.6)*7;
+    shape[i*3]   = center.x + Math.cos(ang)*len;
+    shape[i*3+1] = center.y + Math.sin(ang)*len;
+    shape[i*3+2] = center.z + (Math.random()-0.5)*0.8;
+    cur[i*3]=home[i*3]; cur[i*3+1]=home[i*3+1]; cur[i*3+2]=home[i*3+2];
+  }
+  fGeo.setAttribute('position', new THREE.BufferAttribute(cur,3));
+  const footer = new THREE.Points(fGeo, new THREE.PointsMaterial({
+    color:0x7fd4ff, size:0.16, transparent:true, opacity:0.85,
+    depthWrite:false, blending:THREE.AdditiveBlending}));
+  scene.add(footer);
+
+  // ---- camera spline through the scenes ----
+  const camPts = blockSpots.map((s,i)=> new THREE.Vector3(
+    s.x*0.45, s.y+2.5, s.z+11));
+  camPts.unshift(new THREE.Vector3(0,3,16));
+  const lookPts = blockSpots.slice();
+  const camCurve = new THREE.CatmullRomCurve3(camPts);
+  const lookCurve = new THREE.CatmullRomCurve3(lookPts);
+
+  lbar.style.width='86%';
+
+  // ---- chromatic aberration post pass (manual, no external modules) ----
+  let rt = new THREE.WebGLRenderTarget(2,2);
+  const postScene = new THREE.Scene();
+  const postCam = new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+  const postMat = new THREE.ShaderMaterial({
+    uniforms:{ tDiffuse:{value:null}, uAmt:{value:0.0}, uTime:{value:0} },
+    vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=vec4(position,1.0);}`,
+    fragmentShader:`
+      varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uAmt; uniform float uTime;
+      float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+      void main(){
+        vec2 d = vUv-0.5;
+        float r2 = dot(d,d);
+        vec2 off = d*(uAmt*(0.6+r2*1.8));
+        float cr = texture2D(tDiffuse, vUv+off).r;
+        float cg = texture2D(tDiffuse, vUv).g;
+        float cb = texture2D(tDiffuse, vUv-off).b;
+        vec3 col = vec3(cr,cg,cb);
+        col *= 1.0 - r2*0.7;                       // vignette
+        col += (rnd(vUv*uTime)-0.5)*0.04;          // grain
+        gl_FragColor = vec4(col,1.0);
+      }`
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2), postMat);
+  postScene.add(quad);
+
+  // ---- sizing ----
+  function resize(){
+    const w=window.innerWidth, h=window.innerHeight;
+    renderer.setSize(w,h,false);
+    camera.aspect=w/h; camera.updateProjectionMatrix();
+    rt.setSize(Math.floor(w*DPR), Math.floor(h*DPR));
+  }
+  window.addEventListener('resize', resize); resize();
+
+  // ---- input ----
+  let pointer={x:0,y:0,inFooter:false};
+  window.addEventListener('pointermove', e=>{
+    pointer.x=(e.clientX/window.innerWidth)*2-1;
+    pointer.y=(e.clientY/window.innerHeight)*2-1;
+    pointer.inFooter = e.clientY > window.innerHeight*0.55;
+  });
+
+  // ---- scroll progress ----
+  const scenes = [...document.querySelectorAll('.scene')];
+  const pbar = document.getElementById('pbar');
+  function scrollP(){
+    const max = document.getElementById('scroll').offsetHeight - window.innerHeight;
+    return Math.min(1, Math.max(0, window.scrollY/Math.max(1,max)));
+  }
+
+  // ---- ambient audio (off by default; needs a user gesture) ----
+  let actx=null, drone=null, gain=null, filt=null, sndOn=false;
+  const sndBtn=document.getElementById('snd');
+  function audioInit(){
+    actx = new (window.AudioContext||window.webkitAudioContext)();
+    gain = actx.createGain(); gain.gain.value=0.0;
+    filt = actx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=400;
+    const o1=actx.createOscillator(); o1.type='sine'; o1.frequency.value=55;
+    const o2=actx.createOscillator(); o2.type='sine'; o2.frequency.value=82.4;
+    o1.connect(filt); o2.connect(filt); filt.connect(gain); gain.connect(actx.destination);
+    o1.start(); o2.start(); drone={o1,o2};
+  }
+  sndBtn.addEventListener('click', ()=>{
+    if(!actx) audioInit();
+    sndOn=!sndOn;
+    sndBtn.textContent = sndOn ? '♪ ambient: on' : '♪ ambient: off';
+    if(actx.state==='suspended') actx.resume();
+  });
+
+  // ---- loop ----
+  let p=0, prevP=0, aberr=0, morph=0, t0=performance.now();
+  function tick(){
+    requestAnimationFrame(tick);
+    const time=(performance.now()-t0)*0.001;
+    const target=scrollP();
+    p += (target-p)*0.08;                       // eased scroll
+    const vel = Math.abs(p-prevP); prevP=p;
+
+    // camera glides the spline + idle drift
+    const cp = camCurve.getPoint(p);
+    cp.x += Math.sin(time*0.6)*0.6 + pointer.x*1.2;
+    cp.y += Math.cos(time*0.5)*0.4 - pointer.y*0.8;
+    camera.position.lerp(cp, 0.1);
+    camera.lookAt(lookCurve.getPoint(p));
+
+    // chromatic aberration scales with motion ("camera drift")
+    const aimAberr = 0.004 + vel*2.2 + (pointer.inFooter?0.002:0);
+    aberr += (aimAberr-aberr)*0.1;
+    postMat.uniforms.uAmt.value=aberr;
+    postMat.uniforms.uTime.value=time;
+
+    // blocks breathe + cores pulse
+    blocks.forEach((b,i)=>{
+      b.rotation.y += b.userData.spin*0.01;
+      b.userData.core.material.color.setHSL(0.55, 0.8, 0.55+0.25*Math.sin(time*1.5+i));
+    });
+
+    // snow falls + recycles
+    const arr=snowGeo.attributes.position.array;
+    for(let i=0;i<SNOW;i++){
+      arr[i*3+1]-=0.04+ (i%5)*0.006;
+      arr[i*3]+=Math.sin(time+i)*0.003;
+      if(arr[i*3+1]<-10){ arr[i*3+1]=50; }
+    }
+    snowGeo.attributes.position.needsUpdate=true;
+
+    // footer particles morph to shape on hover / at the end
+    const wantMorph = Math.max(p>0.9?(p-0.9)/0.1:0, pointer.inFooter?0.8:0);
+    morph += (wantMorph-morph)*0.06;
+    const fa=fGeo.attributes.position.array;
+    for(let i=0;i<FP;i++){
+      const tx=home[i*3]+(shape[i*3]-home[i*3])*morph;
+      const ty=home[i*3+1]+(shape[i*3+1]-home[i*3+1])*morph + Math.sin(time*2+i)*0.05;
+      const tz=home[i*3+2]+(shape[i*3+2]-home[i*3+2])*morph;
+      fa[i*3]+=(tx-fa[i*3])*0.08;
+      fa[i*3+1]+=(ty-fa[i*3+1])*0.08;
+      fa[i*3+2]+=(tz-fa[i*3+2])*0.08;
+    }
+    fGeo.attributes.position.needsUpdate=true;
+    footer.rotation.z = morph*0.4;
+
+    // audio follows motion
+    if(sndOn && gain){
+      gain.gain.value += (0.05 - gain.gain.value)*0.05;
+      filt.frequency.value = 300 + vel*8000 + 200*p;
+    } else if(gain){ gain.gain.value += (0.0 - gain.gain.value)*0.08; }
+
+    // DOM text fades by proximity to its scene
+    scenes.forEach(s=>{
+      const st=parseFloat(s.dataset.t);
+      const dist=Math.abs(p-st);
+      const o=Math.max(0, 1 - dist/0.1);
+      s.style.opacity=o;
+      s.style.transform=`translateY(calc(-50% + ${(p-st)*120}px))`;
+    });
+    pbar.style.width=(p*100)+'%';
+
+    // render: scene -> rt -> chromatic pass -> screen
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    postMat.uniforms.tDiffuse.value=rt.texture;
+    renderer.render(postScene, postCam);
+  }
+
+  lbar.style.width='100%';
+  const load=document.getElementById('load');
+  setTimeout(()=>{ load.style.opacity='0'; setTimeout(()=>load.remove(),1200); }, 500);
+  tick();
+})();
+</script>
+</body>
+</html>
